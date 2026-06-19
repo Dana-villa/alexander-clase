@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>ViaGo · Centro de Operaciones</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+<!-- ===== TOP BAR ===== -->
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-logo">▲</div>
+    <div class="brand-text">
+      <span class="brand-name">VIAGO</span>
+      <span class="brand-tag">Centro de Operaciones</span>
+    </div>
+  </div>
+
+  <div class="topbar-status">
+    <div class="status-chip">
+      <span class="dot dot-live"></span>
+      <span>Flota activa</span>
+      <b id="flotaActiva">8</b>
+    </div>
+    <div class="status-chip">
+      <span class="dot dot-warn"></span>
+      <span>En alerta</span>
+      <b id="flotaAlerta">1</b>
+    </div>
+    <div class="topbar-clock mono" id="reloj">--:--:--</div>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ===== SIDEBAR ===== -->
+  <aside class="sidebar">
+    <nav class="nav">
+      <button class="nav-item active" data-view="operacion" onclick="cambiarVista('operacion')">
+        <span class="nav-ic">◉</span> Operación
+      </button>
+      <button class="nav-item" data-view="ruta" onclick="cambiarVista('ruta')">
+        <span class="nav-ic">◈</span> Planear ruta
+      </button>
+      <button class="nav-item" data-view="reportes" onclick="cambiarVista('reportes')">
+        <span class="nav-ic">◆</span> Reportes viales
+      </button>
+      <button class="nav-item" data-view="copiloto" onclick="cambiarVista('copiloto')">
+        <span class="nav-ic">✦</span> Copiloto IA
+      </button>
+    </nav>
+
+    <div class="sidebar-driver">
+      <div class="driver-avatar">AR</div>
+      <div>
+        <div class="driver-name">Alexander R.</div>
+        <div class="driver-meta">Conductor · Ruta 45</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===== MAIN ===== -->
+  <main class="main">
+
+    <!-- EMERGENCY BANNER -->
+    <div class="emergencia" id="emergencia">
+      <div class="emergencia-icon">🆘</div>
+      <div class="emergencia-body">
+        <h2>Protocolo de emergencia activado</h2>
+        <p>Ubicación enviada al centro de control · Contacto familiar notificado · Servicios de asistencia en camino.</p>
+      </div>
+      <button class="btn-emergencia" onclick="cancelarEmergencia()">Estoy bien — cancelar</button>
+    </div>
+
+    <!-- ===== VIEW: OPERACIÓN ===== -->
+    <section class="vista activa" id="vista-operacion">
+      <div class="vista-head">
+        <h1>Panel de operación</h1>
+        <p>Monitoreo del viaje en curso en tiempo real</p>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">Tiempo al volante</div>
+          <div class="kpi-val mono" id="kpiTiempo">02:14</div>
+          <div class="kpi-foot">Jornada · máx. 8h</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Velocidad</div>
+          <div class="kpi-val mono"><span id="kpiVel">88</span><span class="kpi-unit">km/h</span></div>
+          <div class="kpi-foot">Límite vía · 90 km/h</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Ruta completada</div>
+          <div class="kpi-val mono"><span id="kpiRuta">0</span><span class="kpi-unit">%</span></div>
+          <div class="kpi-foot" id="kpiRutaFoot">Sin ruta activa</div>
+        </div>
+        <div class="kpi kpi-accent">
+          <div class="kpi-label">Nivel de atención</div>
+          <div class="kpi-val mono"><span id="kpiFatiga">20</span><span class="kpi-unit">%</span></div>
+          <div class="kpi-bar"><div class="kpi-bar-fill" id="fatigaBar"></div></div>
+        </div>
+      </div>
+
+      <div class="panel-row">
+        <div class="card-pro">
+          <div class="card-pro-head">
+            <h3>Mapa de operación</h3>
+            <span class="badge-live"><span class="dot dot-live"></span> En vivo</span>
+          </div>
+          <div id="mapaReal"></div>
+        </div>
+
+        <div class="card-pro">
+          <div class="card-pro-head"><h3>Centro de control</h3></div>
+          <div class="alertas-list" id="registroAlertas">
+            <div class="empty-state">Sin alertas. El sistema está monitoreando.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== VIEW: RUTA ===== -->
+    <section class="vista" id="vista-ruta">
+      <div class="vista-head">
+        <h1>Planear ruta</h1>
+        <p>Traza el recorrido por carretera entre origen y destino</p>
+      </div>
+
+      <div class="card-pro">
+        <div class="form-grid">
+          <div class="field">
+            <label for="puntoPartida">Origen</label>
+            <input type="text" id="puntoPartida" autocomplete="off" placeholder="Ej: Bucaramanga, Santander"
+                   oninput="autocompletar(this,'sugePartida')" onfocus="autocompletar(this,'sugePartida')">
+            <div class="suge" id="sugePartida"></div>
+          </div>
+          <div class="field">
+            <label for="puntoLlegada">Destino</label>
+            <input type="text" id="puntoLlegada" autocomplete="off" placeholder="Ej: Cúcuta, Norte de Santander"
+                   oninput="autocompletar(this,'sugeLlegada')" onfocus="autocompletar(this,'sugeLlegada')">
+            <div class="suge" id="sugeLlegada"></div>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn-primary" onclick="crearRutaCompleta()">Trazar ruta</button>
+          <button class="btn-ghost" onclick="limpiarRuta()">Limpiar</button>
+        </div>
+
+        <div class="ruta-resumen" id="rutaResumen" style="display:none">
+          <div class="ruta-stat">
+            <span class="ruta-stat-label">Distancia</span>
+            <span class="ruta-stat-val mono" id="rutaKm">—</span>
+          </div>
+          <div class="ruta-stat">
+            <span class="ruta-stat-label">Tiempo estimado</span>
+            <span class="ruta-stat-val mono" id="rutaTiempo">—</span>
+          </div>
+          <div class="ruta-stat">
+            <span class="ruta-stat-label">Restante</span>
+            <span class="ruta-stat-val mono" id="rutaRestante">—</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== VIEW: REPORTES ===== -->
+    <section class="vista" id="vista-reportes">
+      <div class="vista-head">
+        <h1>Reportes viales</h1>
+        <p>Reporta y consulta incidentes de la red colaborativa</p>
+      </div>
+
+      <div class="panel-row">
+        <div class="card-pro">
+          <div class="card-pro-head"><h3>Reportar incidente</h3></div>
+          <div class="field">
+            <label for="direccionIncidente">Dirección del incidente</label>
+            <input type="text" id="direccionIncidente" autocomplete="off" placeholder="Ej: Calle 45 # 12-30, Bucaramanga"
+                   oninput="autocompletar(this,'sugeIncidente')" onfocus="autocompletar(this,'sugeIncidente')">
+            <div class="suge" id="sugeIncidente"></div>
+          </div>
+          <div class="report-btns">
+            <button class="rep-btn" onclick="reportarPorDireccion('Bache','Bache en la vía')">🕳️ Bache</button>
+            <button class="rep-btn" onclick="reportarPorDireccion('Accidente','Accidente')">🚨 Accidente</button>
+            <button class="rep-btn" onclick="reportarPorDireccion('Trancón','Trancón fuerte')">🚗 Trancón</button>
+            <button class="rep-btn" onclick="reportarPorDireccion('Cierre','Vía cerrada')">⛔ Cierre</button>
+            <button class="rep-btn" onclick="reportarPorDireccion('Parada','Parada segura')">☕ Parada</button>
+          </div>
+          <div class="hint">También podés tocar un punto del mapa en Operación para reportar ahí.</div>
+        </div>
+
+        <div class="card-pro">
+          <div class="card-pro-head">
+            <h3>Red colaborativa</h3>
+            <span class="badge-net" id="badgeRed">1.284 conductores</span>
+          </div>
+          <div class="reporte-lista" id="listaReportes">
+            <div class="empty-state">Sin reportes todavía. Sé el primero en avisar a la red.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== VIEW: COPILOTO ===== -->
+    <section class="vista" id="vista-copiloto">
+      <div class="vista-head">
+        <h1>Copiloto IA</h1>
+        <p>Tu asistente de conducción — preguntale lo que necesités</p>
+      </div>
+
+      <div class="card-pro chat-card">
+        <div class="chat" id="chat">
+          <div class="msg bot">
+            <div class="msg-av">✦</div>
+            <div class="msg-bubble">Hola Alexander. Soy tu copiloto. Te acompaño en la ruta, recibo tus reportes y te aviso si detecto fatiga. Preguntame lo que necesités — cómo va tu viaje, cuánto falta, dónde parar. ¿Cómo vas?</div>
+          </div>
+        </div>
+
+        <div class="chips" id="chips">
+          <button class="chip" onclick="mensajeRapido('¿Cuánto falta para llegar?')">¿Cuánto falta?</button>
+          <button class="chip" onclick="mensajeRapido('¿Cómo va mi ruta?')">Estado de ruta</button>
+          <button class="chip" onclick="mensajeRapido('Reportar un bache')">Reportar bache</button>
+          <button class="chip" onclick="mensajeRapido('Estoy cansado')">Estoy cansado</button>
+          <button class="chip" onclick="mensajeRapido('¿Dónde puedo parar?')">Buscar parada</button>
+        </div>
+
+        <div class="chat-input">
+          <input type="text" id="mensajeInput" placeholder="Escribile a tu copiloto..." onkeypress="if(event.key==='Enter') enviarMensaje()">
+          <button class="btn-send" onclick="enviarMensaje()">→</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
